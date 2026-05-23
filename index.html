@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bibliotheca — Tu biblioteca digital</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1209;
+    --paper: #f5efe3;
+    --aged: #e8dcc8;
+    --gold: #b8860b;
+    --gold-light: #d4a820;
+    --rust: #8b3a1e;
+    --sage: #4a5e4a;
+    --cream: #faf6ee;
+    --shadow: rgba(26,18,9,0.15);
+    --spine: #2d1f0e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Libre Baskerville', Georgia, serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── TEXTURE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative; z-index: 10;
+    padding: 2rem 3rem;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 2px solid var(--gold);
+    background: linear-gradient(to bottom, var(--spine), #3d2b14);
+  }
+
+  .logo {
+    display: flex; flex-direction: column;
+  }
+  .logo-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--gold-light);
+    letter-spacing: 0.08em;
+    line-height: 1;
+  }
+  .logo-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: #a08060;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-top: 0.3rem;
+  }
+
+  .header-actions {
+    display: flex; gap: 1rem; align-items: center;
+  }
+
+  .btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.6rem 1.4rem;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--gold);
+    color: var(--spine);
+    font-weight: 500;
+  }
+  .btn-primary:hover {
+    background: var(--gold-light);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(184,134,11,0.35);
+  }
+
+  /* ── VIEWS ── */
+  #view-library, #view-reader { position: relative; z-index: 1; }
+
+  /* ── LIBRARY ── */
+  .library-wrapper {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 3rem 2rem;
+  }
+
+  .section-heading {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--gold);
+    letter-spacing: 0.05em;
+    margin-bottom: 2rem;
+    display: flex; align-items: center; gap: 1rem;
+  }
+  .section-heading::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, var(--gold), transparent);
+  }
+
+  /* ── DROPZONE ── */
+  .dropzone {
+    border: 2px dashed var(--gold);
+    padding: 3rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: rgba(184,134,11,0.04);
+    margin-bottom: 3rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .dropzone::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(
+      45deg, transparent, transparent 10px,
+      rgba(184,134,11,0.03) 10px, rgba(184,134,11,0.03) 11px
+    );
+  }
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: var(--gold-light);
+    background: rgba(184,134,11,0.08);
+  }
+  .dropzone-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    display: block;
+  }
+  .dropzone-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    color: var(--gold);
+    margin-bottom: 0.5rem;
+  }
+  .dropzone-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    color: #8a7060;
+    letter-spacing: 0.1em;
+  }
+
+  /* ── BOOK GRID ── */
+  .books-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 2.5rem 2rem;
+  }
+
+  .book-card {
+    cursor: pointer;
+    transition: transform 0.3s;
+    position: relative;
+  }
+  .book-card:hover { transform: translateY(-6px) rotate(-1deg); }
+  .book-card:hover .book-cover { box-shadow: 6px 12px 32px var(--shadow); }
+
+  .book-cover {
+    width: 100%;
+    aspect-ratio: 2/3;
+    background: var(--spine);
+    position: relative;
+    box-shadow: 4px 8px 20px var(--shadow);
+    transition: box-shadow 0.3s;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+
+  .book-cover-img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+
+  .book-spine-label {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 14px;
+    background: linear-gradient(to right, rgba(0,0,0,0.4), rgba(0,0,0,0.05));
+  }
+
+  .book-cover-text {
+    padding: 1rem;
+    text-align: center;
+    color: #d4b896;
+    display: flex; flex-direction: column; gap: 0.5rem;
+    z-index: 1;
+  }
+  .book-cover-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.85rem;
+    line-height: 1.3;
+    color: #f0e0c0;
+    font-weight: 700;
+  }
+  .book-cover-author {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    opacity: 0.7;
+    text-transform: uppercase;
+  }
+
+  .book-info {
+    margin-top: 0.8rem;
+    padding: 0 0.2rem;
+  }
+  .book-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--ink);
+    margin-bottom: 0.2rem;
+  }
+  .book-author {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: #7a6a50;
+    letter-spacing: 0.05em;
+  }
+
+  .book-remove {
+    position: absolute;
+    top: 0.4rem; right: 0.4rem;
+    width: 22px; height: 22px;
+    background: var(--rust);
+    color: white;
+    border: none;
+    font-size: 0.7rem;
+    cursor: pointer;
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 5;
+    transition: background 0.2s;
+  }
+  .book-card:hover .book-remove { display: flex; }
+  .book-remove:hover { background: #a04020; }
+
+  .empty-library {
+    text-align: center;
+    padding: 4rem;
+    color: #9a8870;
+  }
+  .empty-library p {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-style: italic;
+  }
+
+  /* ── READER ── */
+  #view-reader {
+    display: none;
+    height: 100vh;
+    flex-direction: column;
+    background: var(--cream);
+  }
+
+  .reader-toolbar {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 0.8rem 2rem;
+    background: var(--spine);
+    border-bottom: 2px solid var(--gold);
+    flex-shrink: 0;
+  }
+
+  .reader-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.95rem;
+    color: var(--gold-light);
+    font-style: italic;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .reader-nav {
+    display: flex; gap: 0.5rem; align-items: center;
+  }
+
+  .btn-nav {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.4rem 1rem;
+    background: transparent;
+    color: var(--gold);
+    border: 1px solid var(--gold);
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    transition: all 0.2s;
+  }
+  .btn-nav:hover, .btn-nav:disabled {
+    background: var(--gold);
+    color: var(--spine);
+  }
+  .btn-nav:disabled { opacity: 0.3; cursor: default; }
+
+  .chapter-info {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: #8a7060;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+
+  .reader-layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* TOC Sidebar */
+  .toc-sidebar {
+    width: 260px;
+    background: #ede6d6;
+    border-right: 1px solid var(--aged);
+    display: flex; flex-direction: column;
+    flex-shrink: 0;
+    transition: width 0.3s;
+    overflow: hidden;
+  }
+  .toc-sidebar.collapsed { width: 0; }
+
+  .toc-header {
+    padding: 1rem 1.2rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    border-bottom: 1px solid var(--aged);
+    flex-shrink: 0;
+  }
+
+  .toc-list {
+    list-style: none;
+    overflow-y: auto;
+    flex: 1;
+    padding: 0.5rem 0;
+  }
+  .toc-list li a {
+    display: block;
+    padding: 0.5rem 1.2rem;
+    font-family: 'Libre Baskerville', serif;
+    font-size: 0.78rem;
+    color: #4a3a2a;
+    text-decoration: none;
+    line-height: 1.4;
+    transition: background 0.15s, color 0.15s;
+    border-left: 3px solid transparent;
+  }
+  .toc-list li a:hover {
+    background: rgba(184,134,11,0.1);
+    color: var(--ink);
+    border-left-color: var(--gold);
+  }
+  .toc-list li a.active {
+    background: rgba(184,134,11,0.15);
+    border-left-color: var(--gold);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* Reading Area */
+  .reader-content-wrapper {
+    flex: 1;
+    overflow-y: auto;
+    background: var(--cream);
+    padding: 4rem 2rem;
+    display: flex; justify-content: center;
+  }
+
+  .reader-content {
+    max-width: 680px;
+    width: 100%;
+    font-size: 1.05rem;
+    line-height: 1.85;
+    color: #2a1f12;
+  }
+
+  /* ePub content styling */
+  .reader-content h1, .reader-content h2, .reader-content h3 {
+    font-family: 'Playfair Display', serif;
+    color: var(--spine);
+    margin: 2rem 0 1rem;
+    line-height: 1.3;
+  }
+  .reader-content h1 { font-size: 1.8rem; }
+  .reader-content h2 { font-size: 1.4rem; }
+  .reader-content h3 { font-size: 1.15rem; }
+  .reader-content p { margin-bottom: 1.2em; text-align: justify; }
+  .reader-content p:first-of-type::first-letter {
+    float: left;
+    font-family: 'Playfair Display', serif;
+    font-size: 3.5rem;
+    line-height: 0.75;
+    margin-right: 0.1em;
+    margin-top: 0.1em;
+    color: var(--gold);
+  }
+  .reader-content img { max-width: 100%; height: auto; }
+  .reader-content a { color: var(--rust); }
+  .reader-content blockquote {
+    border-left: 3px solid var(--gold);
+    margin: 1.5em 0;
+    padding: 0.5em 1.5em;
+    background: rgba(184,134,11,0.05);
+    font-style: italic;
+  }
+
+  /* Font size controls */
+  .font-controls {
+    display: flex; gap: 0.4rem; align-items: center;
+  }
+  .btn-font {
+    width: 28px; height: 28px;
+    background: transparent;
+    border: 1px solid #6a5a40;
+    color: var(--gold);
+    font-family: 'Playfair Display', serif;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    font-size: 0.8rem;
+  }
+  .btn-font:hover { background: var(--gold); color: var(--spine); }
+
+  .btn-toc {
+    background: transparent;
+    border: 1px solid #6a5a40;
+    color: var(--gold);
+    font-size: 0.9rem;
+    padding: 0.3rem 0.6rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+  .btn-toc:hover { background: var(--gold); color: var(--spine); }
+
+  /* Progress bar */
+  .progress-bar {
+    height: 3px;
+    background: var(--aged);
+    flex-shrink: 0;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(to right, var(--gold), var(--gold-light));
+    transition: width 0.3s;
+  }
+
+  /* Loading overlay */
+  .loading {
+    position: fixed; inset: 0;
+    background: rgba(26,18,9,0.85);
+    display: none; align-items: center; justify-content: center;
+    z-index: 999;
+    flex-direction: column; gap: 1rem;
+  }
+  .loading.active { display: flex; }
+  .loading-text {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    color: var(--gold-light);
+    font-size: 1.1rem;
+  }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid rgba(184,134,11,0.2);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 2rem; right: 2rem;
+    background: var(--spine);
+    color: var(--gold-light);
+    padding: 0.8rem 1.5rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    border: 1px solid var(--gold);
+    z-index: 998;
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.3s;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* Decorative corner marks */
+  .corner-mark {
+    position: fixed;
+    width: 40px; height: 40px;
+    border-color: var(--gold);
+    border-style: solid;
+    opacity: 0.25;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .corner-mark.tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+  .corner-mark.tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; }
+  .corner-mark.bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; }
+  .corner-mark.br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--aged); }
+  ::-webkit-scrollbar-thumb { background: var(--gold); }
+
+  /* Cover color palette for books without cover */
+  .cover-0 { background: linear-gradient(135deg, #2d1f0e, #4a3218); }
+  .cover-1 { background: linear-gradient(135deg, #1e2d20, #2d4a30); }
+  .cover-2 { background: linear-gradient(135deg, #1e2030, #2d3050); }
+  .cover-3 { background: linear-gradient(135deg, #2d1a1a, #4a2828); }
+  .cover-4 { background: linear-gradient(135deg, #2a1f30, #3d2a4a); }
+  .cover-5 { background: linear-gradient(135deg, #1a2020, #283030); }
+
+  @media (max-width: 600px) {
+    header { padding: 1.2rem 1.5rem; }
+    .logo-title { font-size: 1.6rem; }
+    .toc-sidebar { width: 220px; }
+    .reader-content-wrapper { padding: 2rem 1rem; }
+    .books-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 1.5rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Corner decorations -->
+<div class="corner-mark tl"></div>
+<div class="corner-mark tr"></div>
+<div class="corner-mark bl"></div>
+<div class="corner-mark br"></div>
+
+<!-- Loading overlay -->
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text">Abriendo el libro…</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════ LIBRARY VIEW ═══════════════ -->
+<div id="view-library">
+  <header>
+    <div class="logo">
+      <div class="logo-title">Bibliotheca</div>
+      <div class="logo-sub">Tu biblioteca digital</div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">
+        + Añadir libro
+      </button>
+      <input type="file" id="file-input" accept=".epub" multiple style="display:none" onchange="handleFileInput(event)">
+    </div>
+  </header>
+
+  <div class="library-wrapper">
+    <div class="section-heading">Agregar libros</div>
+
+    <div class="dropzone" id="dropzone"
+      ondragover="handleDragOver(event)"
+      ondragleave="handleDragLeave(event)"
+      ondrop="handleDrop(event)"
+      onclick="document.getElementById('file-input').click()">
+      <span class="dropzone-icon">📚</span>
+      <div class="dropzone-text">Arrastra tus archivos ePub aquí</div>
+      <div class="dropzone-sub">o haz clic para seleccionar — .epub</div>
+    </div>
+
+    <div class="section-heading">Mi colección</div>
+
+    <div class="books-grid" id="books-grid">
+      <div class="empty-library" id="empty-msg">
+        <p>Tu biblioteca está vacía.<br>Añade tu primer libro para comenzar.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ READER VIEW ═══════════════ -->
+<div id="view-reader" style="display:none; flex-direction:column; height:100vh;">
+  <div class="reader-toolbar">
+    <button class="btn btn-nav" onclick="showLibrary()">← Biblioteca</button>
+    <div class="reader-title" id="reader-title">—</div>
+    <div class="font-controls">
+      <button class="btn-font" onclick="changeFontSize(-1)" title="Reducir fuente">A−</button>
+      <button class="btn-font" onclick="changeFontSize(1)" title="Aumentar fuente">A+</button>
+    </div>
+    <button class="btn-toc" onclick="toggleToc()" title="Tabla de contenidos">☰</button>
+    <div class="reader-nav">
+      <button class="btn-nav" id="btn-prev" onclick="prevChapter()">‹ Anterior</button>
+      <span class="chapter-info" id="chapter-info"></span>
+      <button class="btn-nav" id="btn-next" onclick="nextChapter()">Siguiente ›</button>
+    </div>
+  </div>
+
+  <div class="progress-bar">
+    <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+  </div>
+
+  <div class="reader-layout">
+    <div class="toc-sidebar" id="toc-sidebar">
+      <div class="toc-header">Contenido</div>
+      <ul class="toc-list" id="toc-list"></ul>
+    </div>
+    <div class="reader-content-wrapper">
+      <div class="reader-content" id="reader-content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════
+let library = JSON.parse(localStorage.getItem('bibliotheca_library') || '[]');
+let currentBook = null;
+let chapters = [];
+let currentChapterIdx = 0;
+let fontSize = 1.05; // rem
+let tocOpen = true;
+
+// ════════════════════════════════════════════════
+//  LIBRARY RENDER
+// ════════════════════════════════════════════════
+function renderLibrary() {
+  const grid = document.getElementById('books-grid');
+  const empty = document.getElementById('empty-msg');
+  grid.innerHTML = '';
+
+  if (library.length === 0) {
+    grid.appendChild(empty);
+    return;
+  }
+
+  library.forEach((book, idx) => {
+    const colorClass = `cover-${idx % 6}`;
+    const card = document.createElement('div');
+    card.className = 'book-card';
+    card.innerHTML = `
+      <div class="book-cover ${colorClass}">
+        ${book.coverDataUrl
+          ? `<img class="book-cover-img" src="${book.coverDataUrl}" alt="${book.title}">`
+          : `<div class="book-spine-label"></div>
+             <div class="book-cover-text">
+               <div class="book-cover-title">${book.title}</div>
+               <div class="book-cover-author">${book.author || ''}</div>
+             </div>`
+        }
+        <button class="book-remove" title="Eliminar" onclick="removeBook(event, ${idx})">✕</button>
+      </div>
+      <div class="book-info">
+        <div class="book-title">${book.title}</div>
+        ${book.author ? `<div class="book-author">${book.author}</div>` : ''}
+      </div>
+    `;
+    card.addEventListener('click', () => openBook(idx));
+    grid.appendChild(card);
+  });
+}
+
+// ════════════════════════════════════════════════
+//  FILE HANDLING
+// ════════════════════════════════════════════════
+function handleFileInput(e) {
+  Array.from(e.target.files).forEach(processEpub);
+  e.target.value = '';
+}
+
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.add('drag-over');
+}
+
+function handleDragLeave() {
+  document.getElementById('dropzone').classList.remove('drag-over');
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.remove('drag-over');
+  Array.from(e.dataTransfer.files)
+    .filter(f => f.name.endsWith('.epub'))
+    .forEach(processEpub);
+}
+
+async function processEpub(file) {
+  showLoading('Procesando libro…');
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const zip = await JSZip.loadAsync(arrayBuffer);
+
+    // Parse OPF for metadata
+    const containerXml = await zip.file('META-INF/container.xml')?.async('string');
+    let opfPath = 'content.opf';
+    if (containerXml) {
+      const m = containerXml.match(/full-path="([^"]+)"/);
+      if (m) opfPath = m[1];
+    }
+
+    const opfContent = await zip.file(opfPath)?.async('string');
+    let title = file.name.replace('.epub', '');
+    let author = '';
+    let coverId = null;
+
+    if (opfContent) {
+      const titleM = opfContent.match(/<dc:title[^>]*>([^<]+)<\/dc:title>/);
+      const authorM = opfContent.match(/<dc:creator[^>]*>([^<]+)<\/dc:creator>/);
+      const coverM = opfContent.match(/name="cover"\s+content="([^"]+)"/);
+      if (titleM) title = titleM[1].trim();
+      if (authorM) author = authorM[1].trim();
+      if (coverM) coverId = coverM[1];
+    }
+
+    // Try to extract cover image
+    let coverDataUrl = null;
+    if (coverId && opfContent) {
+      const itemM = new RegExp(`id="${coverId}"[^>]*href="([^"]+)"`).exec(opfContent)
+                 || new RegExp(`href="([^"]+)"[^>]*id="${coverId}"`).exec(opfContent);
+      if (itemM) {
+        const basePath = opfPath.includes('/') ? opfPath.split('/').slice(0,-1).join('/') + '/' : '';
+        const coverPath = basePath + itemM[1].replace(/^\.\//, '');
+        const coverFile = zip.file(coverPath);
+        if (coverFile) {
+          const coverBytes = await coverFile.async('base64');
+          const ext = coverPath.split('.').pop().toLowerCase();
+          const mimeMap = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif', webp: 'webp' };
+          coverDataUrl = `data:image/${mimeMap[ext] || 'jpeg'};base64,${coverBytes}`;
+        }
+      }
+    }
+
+    // Store raw epub as base64 for later reading
+    const bytes = new Uint8Array(arrayBuffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+    const base64 = btoa(binary);
+
+    const bookData = { title, author, coverDataUrl, epubBase64: base64, progress: 0 };
+
+    // Check duplicate
+    const existingIdx = library.findIndex(b => b.title === title && b.author === author);
+    if (existingIdx >= 0) {
+      library[existingIdx] = bookData; saveLibrary(); renderLibrary(); showToast(`"${title}" actualizado`); hideLoading(); return;
+    }
+    library.push(bookData);
+    saveLibrary();
+    renderLibrary();
+    showToast(`"${title}" añadido a tu biblioteca`);
+  } catch (err) {
+    console.error(err);
+    showToast('Error al procesar el archivo ePub');
+  }
+  hideLoading();
+}
+
+function removeBook(e, idx) {
+  e.stopPropagation();
+  const title = library[idx].title;
+  library.splice(idx, 1);
+  saveLibrary();
+  renderLibrary();
+  showToast(`"${title}" eliminado`);
+}
+
+function saveLibrary() {
+  try {
+    localStorage.setItem('bibliotheca_library', JSON.stringify(library));
+  } catch(e) {
+    // localStorage might be full with large epubs
+    // Store without base64 for display, keep in memory
+  }
+}
+
+// ════════════════════════════════════════════════
+//  EPUB PARSER UTILITIES
+// ════════════════════════════════════════════════
+
+// Resolve a path like "../../images/foo.png" relative to a base path
+function resolvePath(base, relative) {
+  if (!relative) return base;
+  if (relative.startsWith('http') || relative.startsWith('data:')) return relative;
+  // absolute inside zip
+  if (relative.startsWith('/')) return relative.slice(1);
+  const stack = base.split('/');
+  stack.pop(); // remove filename
+  relative.split('/').forEach(seg => {
+    if (seg === '..') stack.pop();
+    else if (seg !== '.') stack.push(seg);
+  });
+  return stack.join('/');
+}
+
+// Try multiple case/encoding variants to find a file in the zip
+function zipGet(zip, path) {
+  if (!path) return null;
+  const decoded = decodeURIComponent(path);
+  return zip.file(path) || zip.file(decoded)
+      || zip.file(path.replace(/^\//, '')) || zip.file(decoded.replace(/^\//, ''))
+      || null;
+}
+
+// Parse every attribute from an XML tag string into a plain object
+function parseAttrs(tagStr) {
+  const attrs = {};
+  const re = /(\w[\w:-]*)=["']([^"']*)["']/g;
+  let m;
+  while ((m = re.exec(tagStr)) !== null) attrs[m[1]] = m[2];
+  return attrs;
+}
+
+// Extract all <item> elements from OPF manifest — order-agnostic
+function parseManifest(opf) {
+  const map = {};
+  const re = /<item\s([^>]+?)(?:\/>|>)/gi;
+  let m;
+  while ((m = re.exec(opf)) !== null) {
+    const a = parseAttrs(m[1]);
+    if (a.id && a.href) map[a.id] = { href: decodeURIComponent(a.href), type: a['media-type'] || '' };
+  }
+  return map;
+}
+
+// Extract spine idref list from OPF
+function parseSpine(opf) {
+  const order = [];
+  const re = /<itemref\s([^>]+?)(?:\/>|>)/gi;
+  let m;
+  while ((m = re.exec(opf)) !== null) {
+    const a = parseAttrs(m[1]);
+    if (a.idref && a.linear !== 'no') order.push(a.idref);
+  }
+  // If all were linear=no, include them anyway
+  if (order.length === 0) {
+    const re2 = /<itemref\s([^>]+?)(?:\/>|>)/gi;
+    while ((m = re2.exec(opf)) !== null) {
+      const a = parseAttrs(m[1]);
+      if (a.idref) order.push(a.idref);
+    }
+  }
+  return order;
+}
+
+// Parse NCX toc.ncx for chapter labels
+function parseNcx(ncx) {
+  const toc = [];
+  const re = /<navPoint[\s\S]*?<text>([\s\S]*?)<\/text>[\s\S]*?<content\s([^>]+?)(?:\/>|>)/gi;
+  let m;
+  while ((m = re.exec(ncx)) !== null) {
+    const label = m[1].replace(/<[^>]+>/g, '').trim();
+    const a = parseAttrs(m[2]);
+    const src = (a.src || '').split('#')[0];
+    if (src) toc.push({ label, src });
+  }
+  return toc;
+}
+
+// Parse EPUB3 nav document
+function parseNav(nav) {
+  const toc = [];
+  const re = /<(?:li|a)[^>]*>[\s\S]*?<a\s([^>]+?)>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(nav)) !== null) {
+    const a = parseAttrs(m[1]);
+    const label = m[2].replace(/<[^>]+>/g, '').trim();
+    const src = (a.href || '').split('#')[0];
+    if (src && label) toc.push({ label, src });
+  }
+  return toc;
+}
+
+// ════════════════════════════════════════════════
+//  READER
+// ════════════════════════════════════════════════
+async function openBook(idx) {
+  showLoading('Abriendo el libro…');
+  currentBook = library[idx];
+  chapters = [];
+  currentChapterIdx = currentBook.progress || 0;
+
+  try {
+    const binary = atob(currentBook.epubBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+    const zip = await JSZip.loadAsync(bytes.buffer);
+
+    // ── 1. Find OPF path via container.xml ──
+    let opfPath = '';
+    const containerFile = zipGet(zip, 'META-INF/container.xml');
+    if (containerFile) {
+      const xml = await containerFile.async('string');
+      const m = xml.match(/full-path=["']([^"']+)["']/);
+      if (m) opfPath = m[1];
+    }
+    // Fallback: scan zip for any .opf file
+    if (!opfPath) {
+      const opfFile = Object.keys(zip.files).find(f => f.endsWith('.opf'));
+      opfPath = opfFile || '';
+    }
+    if (!opfPath) throw new Error('No se encontró el archivo OPF del libro.');
+
+    const opfDir = opfPath.includes('/') ? opfPath.split('/').slice(0, -1).join('/') + '/' : '';
+
+    const opfFile = zipGet(zip, opfPath);
+    if (!opfFile) throw new Error('No se pudo leer el archivo OPF.');
+    const opf = await opfFile.async('string');
+
+    // ── 2. Parse manifest & spine ──
+    const manifest = parseManifest(opf);
+    const spine = parseSpine(opf);
+
+    // ── 3. Build TOC labels ──
+    let toc = [];
+
+    // Try EPUB3 nav first
+    const navId = Object.keys(manifest).find(k =>
+      manifest[k].type === 'application/xhtml+xml' && /nav/i.test(k + manifest[k].href)
+    ) || Object.keys(manifest).find(k => /properties/.test('') && manifest[k].href.includes('nav'));
+
+    // Check OPF for nav item with properties="nav"
+    const navPropMatch = opf.match(/<item[^>]+properties=["'][^"']*\bnav\b[^"']*["'][^>]*>/i);
+    if (navPropMatch) {
+      const a = parseAttrs(navPropMatch[0]);
+      if (a.href) {
+        const navPath = resolvePath(opfPath, a.href);
+        const navFile = zipGet(zip, navPath);
+        if (navFile) {
+          const navContent = await navFile.async('string');
+          toc = parseNav(navContent);
+        }
+      }
+    }
+
+    // Fallback to NCX
+    if (toc.length === 0) {
+      const ncxId = Object.keys(manifest).find(k =>
+        manifest[k].type === 'application/x-dtbncx+xml' || manifest[k].href.endsWith('.ncx')
+      );
+      if (ncxId) {
+        const ncxPath = resolvePath(opfPath, manifest[ncxId].href);
+        const ncxFile = zipGet(zip, ncxPath);
+        if (ncxFile) {
+          const ncxContent = await ncxFile.async('string');
+          toc = parseNcx(ncxContent);
+        }
+      }
+      // Also try toc.ncx directly
+      if (toc.length === 0) {
+        const ncxDirect = zipGet(zip, opfDir + 'toc.ncx') || zipGet(zip, 'toc.ncx');
+        if (ncxDirect) {
+          toc = parseNcx(await ncxDirect.async('string'));
+        }
+      }
+    }
+
+    // ── 4. Load spine chapters ──
+    // Map toc by filename (basename) for flexible matching
+    const tocByFile = {};
+    toc.forEach(t => {
+      const base = t.src.split('/').pop();
+      tocByFile[t.src] = t.label;
+      tocByFile[base] = t.label;
+    });
+
+    // Build a full-path index of zip entries for fast lookup
+    const zipIndex = {};
+    Object.keys(zip.files).forEach(k => { zipIndex[k.toLowerCase()] = k; });
+
+    function flexGet(path) {
+      if (!path) return null;
+      // Direct
+      if (zip.files[path]) return zip.files[path];
+      // Decoded
+      const dec = decodeURIComponent(path);
+      if (zip.files[dec]) return zip.files[dec];
+      // Case-insensitive
+      const lo = path.toLowerCase();
+      if (zipIndex[lo]) return zip.files[zipIndex[lo]];
+      const loDec = dec.toLowerCase();
+      if (zipIndex[loDec]) return zip.files[zipIndex[loDec]];
+      // Strip leading slash
+      const stripped = path.replace(/^\//, '');
+      if (zip.files[stripped]) return zip.files[stripped];
+      if (zipIndex[stripped.toLowerCase()]) return zip.files[zipIndex[stripped.toLowerCase()]];
+      return null;
+    }
+
+    for (let i = 0; i < spine.length; i++) {
+      const id = spine[i];
+      const item = manifest[id];
+      if (!item) { console.warn('Spine item not in manifest:', id); continue; }
+
+      // Accept anything that looks like HTML — don't filter by MIME strictly
+      const lhref = item.href.toLowerCase();
+      const isHtml = item.type.includes('html') || item.type.includes('xml')
+                  || lhref.endsWith('.html') || lhref.endsWith('.xhtml')
+                  || lhref.endsWith('.htm') || lhref.endsWith('.xml');
+      if (!isHtml) continue;
+
+      // Try multiple path strategies
+      const candidates = [
+        resolvePath(opfPath, item.href),
+        opfDir + item.href,
+        item.href,
+        item.href.replace(/^\.\//, ''),
+      ];
+
+      let chFile = null;
+      let absPath = '';
+      for (const c of candidates) {
+        chFile = flexGet(c);
+        if (chFile) { absPath = c; break; }
+      }
+
+      if (!chFile) { console.warn('Chapter file not found:', item.href, '| tried:', candidates); continue; }
+
+      const raw = await chFile.async('string');
+      const resolved = await resolveAssets(raw, zip, absPath, flexGet);
+
+      const base = item.href.split('/').pop().split('?')[0];
+      const label = tocByFile[item.href] || tocByFile[base] || `Capítulo ${chapters.length + 1}`;
+
+      chapters.push({ id, label, content: resolved, href: item.href, absPath });
+    }
+
+    // Last resort: scan ALL html/xhtml files in zip
+    if (chapters.length === 0) {
+      console.warn('Spine yielded nothing — scanning all HTML files in ZIP…');
+      const htmlFiles = Object.keys(zip.files)
+        .filter(f => /\.(x?html?|htm)$/i.test(f) && !zip.files[f].dir)
+        .sort();
+      for (let i = 0; i < htmlFiles.length; i++) {
+        const raw = await zip.files[htmlFiles[i]].async('string');
+        const resolved = await resolveAssets(raw, zip, htmlFiles[i]);
+        const base = htmlFiles[i].split('/').pop();
+        const label = tocByFile[base] || tocByFile[htmlFiles[i]] || `Sección ${i + 1}`;
+        chapters.push({ id: `ch${i}`, label, content: resolved, href: htmlFiles[i] });
+      }
+    }
+
+    if (chapters.length === 0) throw new Error('El archivo ePub no contiene páginas legibles. Puede estar dañado o usar un formato no estándar.');
+
+    if (currentChapterIdx >= chapters.length) currentChapterIdx = 0;
+
+    buildToc();
+    showReaderView();
+    renderChapter(currentChapterIdx);
+
+  } catch (err) {
+    console.error(err);
+    showToast('Error: ' + err.message);
+    hideLoading();
+  }
+}
+
+async function resolveAssets(html, zip, filePath, flexGetFn) {
+  const mime = { jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png',
+                 gif:'image/gif', svg:'image/svg+xml', webp:'image/webp' };
+
+  const getFile = flexGetFn || function(path) {
+    const dec = decodeURIComponent(path);
+    return zip.file(path) || zip.file(dec)
+        || zip.file(path.replace(/^\//, '')) || zip.file(dec.replace(/^\//, ''))
+        || null;
+  };
+
+  // src="..." and xlink:href="..."
+  const srcRe = /(?:src|xlink:href)=["']([^"'#][^"']*)["']/gi;
+  const matches = [...html.matchAll(srcRe)];
+
+  for (const m of matches) {
+    const src = m[1];
+    if (src.startsWith('data:') || src.startsWith('http') || src.startsWith('mailto:')) continue;
+    const absPath = resolvePath(filePath, src);
+    const f = getFile(absPath) || getFile(src);
+    if (f) {
+      try {
+        const b64 = await f.async('base64');
+        const ext = absPath.split('.').pop().toLowerCase().split('?')[0];
+        const dataUrl = `data:${mime[ext] || 'image/jpeg'};base64,${b64}`;
+        html = html.split(m[1]).join(dataUrl);
+      } catch(e) { /* skip */ }
+    }
+  }
+  return html;
+}
+
+function extractBody(html) {
+  // Extract body content from HTML/XHTML
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+  if (bodyMatch) return bodyMatch[1];
+  return html;
+}
+
+function buildToc() {
+  const list = document.getElementById('toc-list');
+  list.innerHTML = '';
+  chapters.forEach((ch, i) => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = '#';
+    a.textContent = ch.label;
+    a.addEventListener('click', e => { e.preventDefault(); renderChapter(i); });
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+}
+
+function renderChapter(idx) {
+  currentChapterIdx = idx;
+  const ch = chapters[idx];
+
+  // Update content
+  const content = document.getElementById('reader-content');
+  content.style.fontSize = fontSize + 'rem';
+  content.innerHTML = extractBody(ch.content);
+
+  // Clean up navigation/script tags
+  Array.from(content.querySelectorAll('script, style, link')).forEach(el => el.remove());
+
+  // Scroll to top
+  document.querySelector('.reader-content-wrapper').scrollTop = 0;
+
+  // Update UI
+  document.getElementById('reader-title').textContent =
+    `${currentBook.title}${ch.label ? ' — ' + ch.label : ''}`;
+  document.getElementById('chapter-info').textContent =
+    `${idx + 1} / ${chapters.length}`;
+
+  // Progress
+  const pct = ((idx + 1) / chapters.length) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+
+  // Nav buttons
+  document.getElementById('btn-prev').disabled = idx === 0;
+  document.getElementById('btn-next').disabled = idx === chapters.length - 1;
+
+  // TOC highlight
+  const links = document.querySelectorAll('.toc-list li a');
+  links.forEach((l, i) => l.classList.toggle('active', i === idx));
+
+  // Save progress
+  currentBook.progress = idx;
+  library[library.findIndex(b => b.title === currentBook.title)] = currentBook;
+  saveLibrary();
+
+  hideLoading();
+}
+
+function prevChapter() {
+  if (currentChapterIdx > 0) renderChapter(currentChapterIdx - 1);
+}
+
+function nextChapter() {
+  if (currentChapterIdx < chapters.length - 1) renderChapter(currentChapterIdx + 1);
+}
+
+function changeFontSize(delta) {
+  fontSize = Math.max(0.75, Math.min(1.6, fontSize + delta * 0.1));
+  document.getElementById('reader-content').style.fontSize = fontSize + 'rem';
+}
+
+function toggleToc() {
+  tocOpen = !tocOpen;
+  document.getElementById('toc-sidebar').classList.toggle('collapsed', !tocOpen);
+}
+
+// ════════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════════
+function showReaderView() {
+  document.getElementById('view-library').style.display = 'none';
+  const rv = document.getElementById('view-reader');
+  rv.style.display = 'flex';
+}
+
+function showLibrary() {
+  document.getElementById('view-reader').style.display = 'none';
+  document.getElementById('view-library').style.display = 'block';
+  renderLibrary();
+}
+
+// ════════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════════
+function showLoading(msg = 'Cargando…') {
+  document.querySelector('.loading-text').textContent = msg;
+  document.getElementById('loading').classList.add('active');
+}
+function hideLoading() {
+  document.getElementById('loading').classList.remove('active');
+}
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// Keyboard navigation
+document.addEventListener('keydown', e => {
+  if (document.getElementById('view-reader').style.display !== 'none') {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') nextChapter();
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') prevChapter();
+    if (e.key === 'Escape') showLibrary();
+  }
+});
+
+// ════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════
+renderLibrary();
+</script>
+</body>
+</html>
